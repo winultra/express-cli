@@ -1,0 +1,49 @@
+{
+  "name": "express-cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "express-cli": "./cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "format": "prettier --write \"*.mjs\" \"net/*.mjs\" \"storage/*.mjs\" \"tests/*.mjs\" \"scripts/*.mjs\"",
+    "format:check": "prettier --check \"*.mjs\" \"net/*.mjs\" \"storage/*.mjs\" \"tests/*.mjs\" \"scripts/*.mjs\"",
+    "benchmark": "node scripts/benchmark.mjs",
+    "skill:install": "node scripts/install-skill.mjs"
+  },
+  "dependencies": {
+    "libsodium-wrappers-sumo": "0.8.4",
+    "qrcode": "1.5.4",
+    "ws": "8.22.0"
+  },
+  "description": "Unofficial local-first CLI for the eXpress messenger with SQLite search, JSON/JSONL and explicitly approved outgoing messages",
+  "files": [
+    "*.mjs",
+    "net/",
+    "storage/",
+    "README.md",
+    "SECURITY.md",
+    "docs/",
+    "CHANGELOG.md",
+    "skills/",
+    "scripts/install-skill.mjs"
+  ],
+  "devDependencies": {
+    "prettier": "3.6.2"
+  },
+  "license": "MIT",
+  "author": "yanwork",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yanwork/express-cli.git"
+  },
+  "homepage": "https://github.com/yanwork/express-cli#readme",
+  "bugs": {
+    "url": "https://github.com/yanwork/express-cli/issues"
+  }
+}
