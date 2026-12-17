@@ -1,23 +1,23 @@
 # eXpress CLI
 
-Private extension maintained in `winultra/express-cli`, based on [yanwork/express-cli](https://github.com/yanwork/express-cli). The upstream MIT license and attribution are preserved. Version 0.2.0 adds approved edits/deletion, thread creation, reaction removal, a local HTTP API and independent QR onboarding.
+Приватная доработка [yanwork/express-cli](https://github.com/yanwork/express-cli), поддерживаемая в `winultra/express-cli`. Исходная лицензия MIT и указание авторства сохранены. Версия 0.2.0 добавляет редактирование и удаление сообщений с явным подтверждением, создание обсуждений, снятие реакций, локальный HTTP API и самостоятельный вход по QR-коду.
 
-Unofficial, local-first command-line client for the **eXpress messenger**. Sync messages to SQLite, search chats and threads, inspect reactions, and return JSON or JSONL for scripts and AI agents.
+Неофициальный клиент командной строки для **мессенджера eXpress** с локальным хранением данных. Позволяет синхронизировать сообщения в SQLite, искать по чатам и обсуждениям, просматривать реакции и получать JSON или JSONL для скриптов и ИИ-агентов.
 
-This is an independent client, not an official eXpress product and not a tool for the Express.js web framework. Protocol compatibility has been investigated against eXpress web 3.70.53 and Electron 3.60.30; other deployments may differ.
+Это независимый клиент, не официальный продукт eXpress. Он также не относится к веб-фреймворку Express.js. Совместимость протокола изучалась на eXpress Web 3.70.53 и Electron 3.60.30; самостоятельный QR-вход и новые операции проверены с веб-клиентом 3.76.75. Поведение других установок может отличаться.
 
-## How it works
+## Как это работает
 
-1. Configure your deployment's RTS, CTS and web origin.
-2. Register a device by confirming a QR code in your mobile client.
-3. Explicitly synchronize the chats you need into a local SQLite database.
-4. Read and search the cache without connecting to the server.
+1. Укажите адреса RTS, CTS и веб-клиента вашей установки.
+2. Зарегистрируйте устройство, подтвердив QR-код в мобильном клиенте.
+3. Явно синхронизируйте нужные чаты в локальную базу SQLite.
+4. Читайте и ищите сообщения в кеше без подключения к серверу.
 
-Thread discovery is opt-in. Attachments are metadata until you explicitly download them. Text messages and reactions use a separate draft → inspect → approve → send workflow.
+Обсуждения загружаются по отдельному запросу. До явного скачивания вложений сохраняются только их метаданные. Для отправки сообщений и реакций используется последовательность: черновик → просмотр → подтверждение → отправка.
 
-## Install
+## Установка
 
-Requires Node.js 24 or newer and npm. Synthetic CI runs on Linux; live QR, read and message/thread operations have also been checked on macOS against an authorized deployment.
+Нужны Node.js 24 или новее и npm. Автоматические тесты с искусственными данными выполняются в CI на Linux. QR-вход, чтение и операции с сообщениями и обсуждениями также проверены на macOS в разрешённой для тестирования установке.
 
 ```sh
 git clone https://github.com/winultra/express-cli.git
@@ -29,11 +29,11 @@ npm link
 express-cli --version
 ```
 
-The npm package is not published. `npm link` registers this checkout's executable locally.
+Пакет в npm не опубликован. Команда `npm link` регистрирует исполняемый файл из локальной копии репозитория.
 
-## Configure and log in
+## Настройка и вход
 
-Create `~/.config/express-cli/config.json` (or `$XDG_CONFIG_HOME/express-cli/config.json`):
+Создайте `~/.config/express-cli/config.json` или `$XDG_CONFIG_HOME/express-cli/config.json`:
 
 ```json
 {
@@ -43,69 +43,63 @@ Create `~/.config/express-cli/config.json` (or `$XDG_CONFIG_HOME/express-cli/con
 }
 ```
 
-These are placeholders. Obtain the actual addresses from your deployment administrator. `EXPRESS_CONFIG` selects a different config file. `EXPRESS_RTS_URL`, `EXPRESS_CTS_URL`, `EXPRESS_WEB_ORIGIN` and `EXPRESS_CA_FILE` override their config fields. Optional `caFile` selects a deployment CA; TLS verification stays enabled.
+Это условные адреса. Настоящие адреса уточните у администратора вашей установки. Переменная `EXPRESS_CONFIG` задаёт другой файл конфигурации. `EXPRESS_RTS_URL`, `EXPRESS_CTS_URL`, `EXPRESS_WEB_ORIGIN` и `EXPRESS_CA_FILE` переопределяют соответствующие поля конфига. Необязательное поле `caFile` указывает файл сертификата центра сертификации; проверка TLS остаётся включённой.
 
-Optional `userAgent` (or `EXPRESS_USER_AGENT`) sets the HTTP, WebSocket and attachment request User-Agent. Some deployments reject the default CLI identifier before login; configure an accepted value for your deployment. TLS verification remains enabled.
+Поле `userAgent` или переменная `EXPRESS_USER_AGENT` задаёт User-Agent для HTTP, WebSocket и скачивания вложений. Некоторые установки отклоняют стандартный идентификатор CLI ещё до входа; в этом случае укажите значение, принимаемое вашим сервером.
 
-Optional `platformPackageId` (or `EXPRESS_PLATFORM_PACKAGE_ID`) overrides the registration package identifier. The compatibility default is `ru.perspective.onyx`; it is a protocol parameter, not a claim of affiliation. Changing it may affect device registration. Set `appVersion` (or `EXPRESS_APP_VERSION`) to your deployment client version; `auth login --app-version` overrides it. The legacy fallback is 3.70.53. Optional `authDevice` configures registration labels (`device`, `deviceSoftware`, `manufacturer`, `platform`). Some deployments require an accepted web client profile and User-Agent. QR registration sends browser-compatible Accept/Referer headers when webOrigin is configured.
+Поле `platformPackageId` или переменная `EXPRESS_PLATFORM_PACKAGE_ID` переопределяет идентификатор пакета при регистрации. Значение по умолчанию для совместимости — `ru.perspective.onyx`. Это параметр протокола, а не указание на принадлежность к ONYX; его изменение может повлиять на регистрацию устройства. В `appVersion` или `EXPRESS_APP_VERSION` укажите версию клиента вашей установки; флаг `auth login --app-version` имеет приоритет. Если версия не задана, используется прежнее значение 3.70.53. Необязательный объект `authDevice` задаёт сведения об устройстве: `device`, `deviceSoftware`, `manufacturer`, `platform`. Некоторые установки требуют профиль веб-клиента и User-Agent, которые принимает сервер. Если указан `webOrigin`, QR-регистрация отправляет совместимые с браузером заголовки Accept и Referer.
 
 ```sh
 express-cli auth login --qr-file /tmp/express-login.png
 express-cli auth status
 ```
 
-Confirm the QR in your mobile client. The QR file is removed after the login attempt. Tokens and keys are stored locally, never supplied as CLI arguments. Use `auth resume` if device setup was interrupted after confirmation. Server policies may prohibit independent clients.
+Подтвердите QR-код в мобильном клиенте. После попытки входа файл с QR-кодом удаляется. Токены и ключи хранятся локально и не передаются аргументами командной строки. Если настройка устройства прервалась после подтверждения, используйте `auth resume`. Политика сервера может запрещать независимые клиенты.
 
-## Import an existing ONYX session on macOS
+## Импорт существующей сессии ONYX на macOS
 
-If explicitly desired, import the logged-in ONYX desktop session from macOS Keychain:
+При необходимости можно явно импортировать авторизованную сессию настольного ONYX из Связки ключей macOS:
 
 ```sh
 express-cli auth import-onyx --session /private/path/session.json
 express-cli auth-check --session /private/path/session.json
 ```
 
-Configure the expected CTS (and RTS) first. The importer reads only `auth.user` and
-`auth.encryptionKeys` from the `Onyx desktop` Keychain service, verifies both key
-pairs and server binding, and creates a private CLI session. It never overwrites an
-existing session, copies history, refreshes the source token, or registers new keys.
-MacOS may request Keychain access. Token and key values are never printed.
-This shares ONYX's existing device registration: it cannot be revoked independently.
-It is a temporary alternative to independent QR login. After token expiry a fresh
-explicit import into a new session path may be necessary. The HTTP API cannot invoke
-this import.
+Сначала настройте ожидаемые CTS и RTS. Импорт читает только записи `auth.user` и `auth.encryptionKeys` службы `Onyx desktop` в Связке ключей, проверяет обе пары ключей и привязку к серверу, затем создаёт локальный файл сессии CLI с ограниченными правами доступа. Существующая сессия не перезаписывается. История не копируется, исходный токен не обновляется, новые ключи не регистрируются. macOS может запросить доступ к Связке ключей. Значения токенов и ключей не выводятся.
 
-## Common tasks
+Импорт использует существующую регистрацию устройства ONYX, поэтому отозвать такую сессию отдельно от ONYX нельзя. Это временная альтернатива самостоятельному QR-входу. После истечения токена может понадобиться повторный явный импорт в новый файл сессии. Через HTTP API импорт недоступен.
+
+## Основные команды
 
 ```sh
-# Load the chat catalogue, then select a chat by name or ID.
+# Загрузить каталог чатов, затем выбрать чат по имени или ID.
 express-cli sync --catalog-only --mode incremental
 express-cli chats
 express-cli sync --chat "Project Alpha" --mode incremental
 express-cli messages --chat "Project Alpha" --last 1d
 express-cli search "release" --chat "Project Alpha" --last 7d
 
-# Read a recent summary input; --refresh explicitly updates chat histories.
+# Получить недавние сообщения; --refresh явно обновляет историю чатов.
 express-cli recent --last 10h --refresh
 
-# Comments are a separate opt-in operation.
+# Комментарии в обсуждениях загружаются отдельно.
 express-cli sync --chat "Project Alpha" --mode incremental --threads-only
 express-cli messages --chat "Project Alpha" --last 7d --threads
 
-# User discovery scans the entire local profile catalogue before paging.
+# Поиск пользователей проверяет весь локальный каталог профилей до разбиения на страницы.
 express-cli profiles "Smith"
 express-cli messages --author "Alex Smith" --last 1d
 express-cli messages --mentioned "Alex Smith" --last 1d --count
 
-# Refresh reaction counters for one specific message.
+# Обновить счётчики реакций конкретного сообщения.
 express-cli reactions --chat "Project Alpha" --id MESSAGE_ID --refresh
 ```
 
-Names resolve as ID → exact name → unique substring. Ambiguous names return candidates without choosing one. An empty selector is an error; an empty result never expands to all chats. Explicit UUID filters work even without cached profile metadata.
+Имя определяется в порядке: ID → точное совпадение имени → единственное совпадение по подстроке. Если имя неоднозначно, команда возвращает варианты и не выбирает за пользователя. Пустое значение фильтра считается ошибкой; пустой результат не расширяет выборку до всех чатов. Явные UUID-фильтры работают даже без метаданных профиля в кеше.
 
-`recent --refresh` updates chat histories; add `--threads` to also scan comments, or use a scoped `sync --threads-only`. `backfill` loads older history with resumable cursors. A bounded sync is incomplete, even when its partial data was saved. See [command reference](docs/commands.md) and `express-cli --help` for details.
+`recent --refresh` обновляет историю чатов. Добавьте `--threads`, чтобы загрузить и комментарии, либо используйте `sync --threads-only` для выбранного чата. Режим `backfill` догружает старую историю с сохранением позиции для продолжения. Синхронизация, остановленная по лимиту, остаётся неполной, даже если полученные данные сохранены. Подробности — в [справочнике команд](docs/commands.md) и `express-cli --help`.
 
-## Output for scripts and agents
+## Вывод для скриптов и агентов
 
 ```sh
 express-cli messages --last 1d | jq '.result.rows[] | .text'
@@ -113,16 +107,16 @@ express-cli messages --last 1d --format jsonl | head -n 10
 express-cli messages --last 1d --show-actions
 ```
 
-- Default: compact JSON, schema version 3. `--verbose` adds diagnostic details without extra network calls.
-- JSONL: one complete JSON object per line. Lists have `meta`, `message` or `item`, and a final `page`. A truncated stream without its final page does not establish completeness.
-- `page.hasMore` and `page.next` describe pagination. `--count` counts the complete local selection without fetching message rows.
-- `cache` reports freshness, which is distinct from history completeness. Mixed or unknown freshness does not itself require an update.
-- `--show-actions` adds optional navigation commands; it does not execute them.
-- Structured errors go to stdout; progress goes to stderr. Exit codes: 0 success, 2 failure, 3 incomplete operation. Broken pipes from `head` are handled quietly.
+- По умолчанию выводится компактный JSON версии схемы 3. Флаг `--verbose` добавляет диагностику без дополнительных сетевых запросов.
+- В JSONL каждая строка — самостоятельный JSON-объект. Списки содержат `meta`, записи `message` или `item` и завершающий объект `page`. Поток без завершающего `page` не подтверждает полноту результата.
+- `page.hasMore` и `page.next` описывают постраничную выдачу. Флаг `--count` считает всю локальную выборку без загрузки строк сообщений.
+- Поле `cache` описывает актуальность данных, а не полноту истории. Смешанная или неизвестная актуальность сама по себе не требует обновления.
+- Флаг `--show-actions` добавляет необязательные команды для навигации, но не выполняет их.
+- Структурированные ошибки выводятся в stdout, прогресс — в stderr. Коды завершения: 0 — успех, 2 — ошибка, 3 — неполная операция. Закрытие канала при использовании `head` обрабатывается без лишних ошибок.
 
-## Outgoing operations
+## Отправка и изменение сообщений
 
-Create and inspect a draft, then explicitly approve its displayed hash and send it. Approval is a local safety mechanism, not authentication of a human operator.
+Создайте и просмотрите черновик, затем явно подтвердите показанный хеш и отправьте его. Подтверждение — локальный механизм контроля действий, а не способ удостоверить личность оператора.
 
 ```sh
 express-cli draft create --chat CHAT_ID --body-file /path/to/message.txt
@@ -131,38 +125,38 @@ express-cli draft approve --id DRAFT_ID --hash DISPLAYED_HASH
 express-cli draft send --id DRAFT_ID
 ```
 
-For editing, deletion and starting a discussion, use `draft create --action edit|delete|thread --chat CHAT_ID --target MESSAGE_ID` (edit also needs `--body-file`). Use `--action remove-reaction` with target and emoji to remove a reaction. All actions keep the approval workflow; the server decides deletion permissions. Text editing is currently limited to your own text messages. See [extended commands](docs/commands.md#редактирование-удаление-и-создание-обсуждений).
+Для редактирования, удаления и создания обсуждения используйте `draft create --action edit|delete|thread --chat CHAT_ID --target MESSAGE_ID`. При редактировании также нужен `--body-file`. Для снятия реакции укажите `--action remove-reaction`, целевое сообщение и эмодзи. Все действия требуют подтверждения; права на удаление проверяет сервер. Редактировать пока можно только собственные текстовые сообщения. Подробнее — в [описании новых команд](docs/commands.md#редактирование-удаление-и-создание-обсуждений).
 
-For a reaction, create a draft with `--chat CHAT_ID --target MESSAGE_ID --emoji '👍'`, then use the same review and approval steps. Rewriting invalidates approval. After an uncertain send, use `draft check`; do not create a duplicate or blindly retry.
+Для добавления реакции создайте черновик с `--chat CHAT_ID --target MESSAGE_ID --emoji '👍'`, затем выполните те же шаги просмотра и подтверждения. Изменение черновика отменяет прежнее подтверждение. Если результат отправки неизвестен, используйте `draft check`; не создавайте дубликат и не повторяйте отправку вслепую.
 
-## HTTP API and Node.js
+## HTTP API и Node.js
 
-An optional authenticated loopback HTTP API and a Node.js adapter are available. They retain SQLite and the approved outbox; existing CLI commands remain available. See [API setup and examples](docs/api.md). These are local extensions, not a Telegram Bot API compatibility layer.
+Доступны необязательный HTTP API с аутентификацией, слушающий только локальный интерфейс, и адаптер для Node.js. Они используют ту же SQLite и очередь черновиков с подтверждением. Существующие CLI-команды также доступны. См. [настройку API и примеры](docs/api.md). Совместимость с Telegram Bot API не предусмотрена.
 
-## Local data and security
+## Локальные данные и безопасность
 
-- Database: `${XDG_DATA_HOME:-~/.local/share}/express-client/history.sqlite` (`--db`).
-- Session: `${XDG_STATE_HOME:-~/.local/state}/express-client/session.json` (`--session`).
-- Archive key: `archive.key` next to the session (`--vault-key`).
-- Downloaded media: `media/` next to the database (`--media-dir`).
+- База данных: `${XDG_DATA_HOME:-~/.local/share}/express-client/history.sqlite` (`--db`).
+- Сессия: `${XDG_STATE_HOME:-~/.local/state}/express-client/session.json` (`--session`).
+- Ключ архива: `archive.key` рядом с сессией (`--vault-key`).
+- Скачанные файлы: `media/` рядом с базой (`--media-dir`).
 
-There is no automatic migration or access to another CLI's local data. Files use restrictive permissions. Protocol originals are encrypted with the archive key; searchable SQLite projections and downloaded files are **not encrypted at rest**. Protect them accordingly. Never commit sessions, databases, exports, QR codes, captures or configuration. Use `backup` for a consistent SQLite backup.
+Автоматической миграции и доступа к локальным данным другого CLI нет. Файлы создаются с ограниченными правами доступа. Исходные данные протокола зашифрованы ключом архива, но поисковые представления в SQLite и скачанные файлы **хранятся на диске без шифрования**. Обеспечьте им соответствующую защиту. Не добавляйте в Git сессии, базы, экспорты, QR-коды, записи сетевого обмена и конфигурацию. Для согласованной резервной копии SQLite используйте `backup`.
 
-Read [SECURITY.md](SECURITY.md) before collecting real data. No attachment downloads or outgoing operations are needed to run the synthetic tests.
+Перед работой с реальными данными прочитайте [SECURITY.md](SECURITY.md). Автоматическим тестам с искусственными данными не нужны скачивание вложений и отправка сообщений.
 
-## Agent skill (optional)
+## Навык для агента — необязательно
 
-A concise skill is provided in [skills/express-cli/SKILL.md](skills/express-cli/SKILL.md). Copy it into your agent's skill directory, or install it for BB:
+Краткие инструкции для агента находятся в [skills/express-cli/SKILL.md](skills/express-cli/SKILL.md). Скопируйте их в каталог навыков своего агента или установите для BB:
 
 ```sh
 npm run skill:install
-# Install into a different skills root:
+# Установка в другой корневой каталог навыков:
 npm run skill:install -- --dir /path/to/skills
 ```
 
-BB is optional; the CLI itself does not depend on it.
+BB необязателен: сам CLI от него не зависит.
 
-## Development
+## Разработка
 
 ```sh
 npm test
@@ -170,10 +164,10 @@ npm run format:check
 npm pack --dry-run --ignore-scripts
 ```
 
-See [architecture](docs/architecture.md) and [protocol notes](docs/api-map.md). Protocol notes describe observed behavior, not a supported vendor API contract. Thread delta discovery is disabled because completeness has not been established; production uses paged discovery. Live protocol changes require explicit testing against an authorized deployment.
+См. [архитектуру](docs/architecture.md) и [заметки о протоколе](docs/api-map.md). Заметки описывают наблюдаемое поведение, а не официальный контракт API поставщика. Обнаружение обсуждений через дельта-обновления отключено, поскольку полнота такого способа не подтверждена; рабочая реализация использует постраничное обнаружение. Изменения протокола требуют явной проверки в разрешённой для тестирования установке.
 
-## License
+Обновление с сохранением существующей сессии и путей данных описано в [инструкции по развёртыванию](docs/deployment.md).
 
-MIT. See [LICENSE](LICENSE).
+## Лицензия
 
-Deployment while preserving existing session/data paths: [deployment notes](docs/deployment.md).
+MIT. См. [LICENSE](LICENSE).
