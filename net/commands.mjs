@@ -7,10 +7,14 @@ import { login, resumeLogin } from './auth.mjs';
 import { ArchiveReader } from './archive-reader.mjs';
 import { ExpressError } from './errors.mjs';
 import { requestJSON } from './http.mjs';
+import { configuration } from './config.mjs';
 export async function networkCommand(command, args, v) {
   const file = v.session ?? defaultSessionPath();
   const http = (server, method, path, options) =>
-    requestJSON(server, method, path, { ...options, signal: v.signal });
+    requestJSON(server, method, path, {
+      ...options,
+      signal: AbortSignal.any([options?.signal, v.signal].filter(Boolean)),
+    });
   if (v.signal?.aborted) throw new ExpressError('CANCELLED');
   if (command === 'auth') {
     if (args[0] === 'status') {
@@ -28,6 +32,10 @@ export async function networkCommand(command, args, v) {
         throw e;
       }
     }
+    if (args[0] === 'import-onyx') {
+      const { importOnyxSession } = await import('./onyx-import.mjs');
+      return importOnyxSession(file, { signal: v.signal });
+    }
     if (args[0] === 'resume') return resumeLogin(file, { http });
     if (args[0] !== 'login') throw new ExpressError('UNKNOWN_AUTH_COMMAND');
     if (!v['qr-file']) throw new ExpressError('QR_FILE_REQUIRED');
@@ -35,7 +43,7 @@ export async function networkCommand(command, args, v) {
     try {
       return await login(file, {
         http,
-        appVersion: v['app-version'] ?? '3.70.53',
+        appVersion: v['app-version'] ?? configuration().appVersion ?? '3.70.53',
         onQR: async (content) => {
           const path = resolve(v['qr-file']);
           await mkdir(dirname(path), { recursive: true, mode: 0o700 });

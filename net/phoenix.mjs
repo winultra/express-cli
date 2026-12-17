@@ -56,6 +56,7 @@ export class ReadSocket {
     const ws = (this.#ws = new this.Socket(url, {
       ...tlsOptions(this.caPath),
       origin: configuration().webOrigin,
+      headers: { 'User-Agent': configuration().userAgent },
       handshakeTimeout: this.timeout,
       maxPayload: 8 * 1024 * 1024,
       followRedirects: false,
@@ -97,7 +98,8 @@ export class ReadSocket {
     const valid =
       (this.allowWrites &&
         topic.startsWith('groupchat:') &&
-        ['message_new', 'add_reaction'].includes(event)) ||
+        ['message_new', 'add_reaction', 'remove_reaction', 'thread_new'].includes(event)) ||
+      (this.allowWrites && topic === 'system' && ['event_edit', 'delete_events'].includes(event)) ||
       allowed.get(topic)?.has(event) ||
       (topic.startsWith('groupchat:') &&
         ['events_history', 'get_reactions_info', 'get_reactions_by_users'].includes(event));

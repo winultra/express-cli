@@ -74,7 +74,7 @@ const schema = {
   commands: [
     'version',
     'resolve --chat ID_OR_NAME | --chats NAME1,NAME2 | --types personal,group,channel,bot,notes [--exclude ID_OR_NAME,...]',
-    'auth status|login|resume [--session FILE --qr-file PRIVATE_PNG]',
+    'auth status|login|resume|import-onyx [--session FILE --qr-file PRIVATE_PNG]',
     'auth-check',
     'live-chats',
     'live-history --chat ID [--thread --cursor ID]',
@@ -108,7 +108,7 @@ const schema = {
     'reindex',
     'backup NEW_FILE',
     'doctor',
-    'draft create|rewrite|list|show|discard|archive|approve|prepare|send|check [--chat ID --id ID --body-file FILE --reply-to MESSAGE_ID --emoji EMOJI --target MESSAGE_ID --thread --hash HASH]',
+    'draft create|rewrite|list|show|discard|archive|approve|prepare|send|check [--chat ID --id ID --body-file FILE --reply-to MESSAGE_ID --emoji EMOJI --target MESSAGE_ID --action message|edit|delete|reaction|remove-reaction|thread --thread --hash HASH]',
   ],
   chatSelection: {
     commands: ['resolve', 'recent', 'messages', 'search', 'sync --mode incremental'],
@@ -181,6 +181,7 @@ try {
         'offset',
         'cursor',
         'body-file',
+        'action',
         'reply-to',
         'emoji',
         'target',
@@ -762,6 +763,7 @@ try {
           result = outbox.saveDraft(store, {
             id: sub === 'rewrite' ? required(v.id) : undefined,
             chatId: v.chat,
+            action: v.action,
             body: v['body-file'] ? readFileSync(v['body-file'], 'utf8') : undefined,
             replyId: v['reply-to'],
             emoji: v.emoji,

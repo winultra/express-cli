@@ -317,5 +317,5 @@ test('command-specific help and version bypass result projection and never acces
   const version = spawnSync(process.execPath, ['cli.mjs', 'sync', '--version'], {
     encoding: 'utf8',
   });
-  assert.equal(JSON.parse(version.stdout).result.version, '0.1.0');
+  assert.equal(JSON.parse(version.stdout).result.version, '0.2.0');
 });

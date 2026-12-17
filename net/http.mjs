@@ -30,7 +30,7 @@ export function requestJSON(
         ...tlsOptions(caPath),
         headers: {
           Accept: 'application/json',
-          'User-Agent': 'ExpressCLI/0.1.0',
+          'User-Agent': configuration().userAgent,
           ...configuredOrigin(),
           ...(data
             ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) }

@@ -1,5 +1,5 @@
 import https from 'node:https';
-import { configuredOrigin } from './config.mjs';
+import { configuration, configuredOrigin } from './config.mjs';
 import { tlsOptions } from './http.mjs';
 import { ExpressError } from './errors.mjs';
 export function assetURL(server, input) {
@@ -44,7 +44,7 @@ export function downloadBytes(
         headers: {
           Authorization: `Bearer ${token}`,
           ...configuredOrigin(),
-          'User-Agent': 'ExpressCLI/0.1.0',
+          'User-Agent': configuration().userAgent,
         },
       },
       (res) => {

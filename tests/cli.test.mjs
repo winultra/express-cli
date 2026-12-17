@@ -139,7 +139,7 @@ test('version works without opening the database or session', () => {
     { encoding: 'utf8' },
   );
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(JSON.parse(r.stdout).result.version, '0.1.0');
+  assert.equal(JSON.parse(r.stdout).result.version, '0.2.0');
 });
 
 test('normal status omits historical gaps; explicit diagnostics retain them', () => {

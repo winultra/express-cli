@@ -1,27 +1,29 @@
 {
   "name": "express-cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=24"
   },
   "bin": {
-    "express-cli": "./cli.mjs"
+    "express-cli": "./cli.mjs",
+    "express-api": "./api-server.mjs"
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "format": "prettier --write \"*.mjs\" \"net/*.mjs\" \"storage/*.mjs\" \"tests/*.mjs\" \"scripts/*.mjs\"",
     "format:check": "prettier --check \"*.mjs\" \"net/*.mjs\" \"storage/*.mjs\" \"tests/*.mjs\" \"scripts/*.mjs\"",
     "benchmark": "node scripts/benchmark.mjs",
-    "skill:install": "node scripts/install-skill.mjs"
+    "skill:install": "node scripts/install-skill.mjs",
+    "api": "node api-server.mjs"
   },
   "dependencies": {
     "libsodium-wrappers-sumo": "0.8.4",
     "qrcode": "1.5.4",
     "ws": "8.22.0"
   },
-  "description": "Unofficial local-first CLI for the eXpress messenger with SQLite search, JSON/JSONL and explicitly approved outgoing messages",
+  "description": "Private extension of eXpress CLI with approved message edits/deletion, threads, reactions and a local HTTP API",
   "files": [
     "*.mjs",
     "net/",
@@ -40,10 +42,14 @@
   "author": "yanwork",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yanwork/express-cli.git"
+    "url": "git+https://github.com/winultra/express-cli.git"
   },
-  "homepage": "https://github.com/yanwork/express-cli#readme",
+  "homepage": "https://github.com/winultra/express-cli#readme",
   "bugs": {
-    "url": "https://github.com/yanwork/express-cli/issues"
+    "url": "https://github.com/winultra/express-cli/issues"
+  },
+  "exports": {
+    ".": "./client.mjs",
+    "./api": "./api.mjs"
   }
 }

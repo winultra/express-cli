@@ -244,11 +244,19 @@ test('QR flow stores session before setup failure and resumes without another co
   temporary(async (dir) => {
     const file = join(dir, 'session.json');
     let qr;
+    const qrReady = Promise.withResolvers();
     const calls = [];
     let failSetup = true;
     const http = async (server, method, path, options) => {
       calls.push({ method, path });
       if (path.endsWith('/request')) {
+        const payload = JSON.parse(options.body);
+        assert.match(
+          payload.registration_id,
+          /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+        );
+        await qrReady.promise;
+        assert.equal(qr.registration_id, payload.registration_id);
         const nonce = s.randombytes_buf(24),
           key = Buffer.from(qr.registration_key, 'base64');
         const data = {
@@ -278,9 +286,15 @@ test('QR flow stores session before setup failure and resumes without another co
         rts: 'https://rts.example.test',
         cts: 'https://cts.example.test',
         appVersion: '3.70.53',
+        qrReadyDelayMs: 0,
         http,
         onQR: async (content) => {
+          assert.ok(
+            calls.some((c) => c.path.endsWith('/request')),
+            'server registration must start before QR is exposed',
+          );
           qr = JSON.parse(content);
+          qrReady.resolve();
         },
       }),
     );
@@ -297,6 +311,7 @@ test('QR flow stores session before setup failure and resumes without another co
         rts: 'https://rts.example.test',
         cts: 'https://cts.example.test',
         appVersion: '3.70.53',
+        qrReadyDelayMs: 0,
         http,
         onQR: async () => {},
       }),
@@ -464,3 +479,101 @@ test('cancelled read requests never start HTTP or asset downloads', async () => 
     { code: 'CANCELLED' },
   );
 });
+
+test('immediate registration rejection never exposes an unusable QR', () =>
+  temporary(async (dir) => {
+    let shown = false;
+    await assert.rejects(
+      login(join(dir, 'session.json'), {
+        rts: 'https://rts.example.test',
+        cts: 'https://cts.example.test',
+        appVersion: '3.76.75',
+        http: async () => {
+          throw { code: 'HTTP_403' };
+        },
+        onQR: async () => {
+          shown = true;
+        },
+      }),
+      { code: 'HTTP_403' },
+    );
+    assert.equal(shown, false);
+  }));
+
+test('QR registration forwards the configured web device profile and origin headers with a valid signature', () =>
+  temporary(async (dir) => {
+    const previous = process.env.EXPRESS_CONFIG,
+      path = join(dir, 'config.json');
+    await writeFile(
+      path,
+      JSON.stringify({
+        webOrigin: 'https://web.example.test',
+        platformPackageId: 'test.app',
+        authDevice: {
+          device: 'ExampleBrowser 42',
+          deviceSoftware: 'ExampleOS 1',
+          manufacturer: 'Example vendor',
+          platform: 'web',
+        },
+      }),
+    );
+    process.env.EXPRESS_CONFIG = path;
+    let captured,
+      aborted = false;
+    try {
+      await assert.rejects(
+        login(join(dir, 'session.json'), {
+          rts: 'https://rts.example.test',
+          cts: 'https://cts.example.test',
+          appVersion: '3.76.75',
+          qrReadyDelayMs: 0,
+          http: async (server, method, target, options) => {
+            captured = { server, method, target, options };
+            return new Promise((resolve, reject) =>
+              options.signal.addEventListener(
+                'abort',
+                () => {
+                  aborted = true;
+                  reject(Object.assign(new Error('cancelled'), { code: 'CANCELLED' }));
+                },
+                { once: true },
+              ),
+            );
+          },
+          onQR: async () => {
+            const { options, method, target } = captured,
+              payload = JSON.parse(options.body),
+              headers = options.headers;
+            assert.equal(payload.device, 'ExampleBrowser 42');
+            assert.equal(payload.device_software, 'ExampleOS 1');
+            assert.equal(payload.manufacturer, 'Example vendor');
+            assert.equal(payload.platform, 'web');
+            assert.equal(payload.platform_package_id, 'test.app');
+            assert.equal(payload.app_version, '3.76.75');
+            assert.equal(headers.Referer, 'https://web.example.test/');
+            assert.equal(headers.Accept, 'application/json, text/plain, */*');
+            const digest = createHash('sha256').update(options.body).digest('base64');
+            assert.equal(headers.Digest, `SHA-256=${digest}`);
+            const created = headers.Signature.match(/created=(\d+)/)[1],
+              sig = headers.Signature.match(/signature="([^"]+)"/)[1];
+            const signed = `(request-target): ${method.toLowerCase()} ${target}\n(created): ${created}\nexpress-request-nonce: ${headers['Express-Request-Nonce']}\ndigest: SHA-256=${digest}`;
+            assert.equal(
+              s.crypto_sign_verify_detached(
+                Buffer.from(sig, 'base64'),
+                signed,
+                Buffer.from(payload.sign_pub_key, 'base64'),
+              ),
+              true,
+            );
+            throw Object.assign(new Error('test renderer stopped'), {
+              code: 'QR_RENDERER_STOPPED',
+            });
+          },
+        }),
+        { code: 'QR_RENDERER_STOPPED' },
+      );
+      assert.equal(aborted, true);
+    } finally {
+      process.env.EXPRESS_CONFIG = previous;
+    }
+  }));

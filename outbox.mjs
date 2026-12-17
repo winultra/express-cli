@@ -7,15 +7,27 @@ export function getDraft(store, id) {
   if (!r) throw new ExpressError('UNKNOWN_DRAFT');
   return { ...r, data: JSON.parse(r.json) };
 }
-export function saveDraft(store, { id, chatId, body, replyId, targetId, emoji, thread = false }) {
+export function saveDraft(
+  store,
+  { id, chatId, body, replyId, targetId, emoji, thread = false, action },
+) {
   required(chatId);
-  const action = emoji !== undefined ? 'reaction' : 'message';
-  if (action === 'message' && targetId) throw new ExpressError('REACTION_FIELDS_REQUIRED');
-  if (action === 'message' && (typeof body !== 'string' || !body.trim()))
-    throw new ExpressError('EMPTY_DRAFT');
-  if (action === 'reaction' && (!emoji.trim() || emoji.length > 64 || !targetId))
+  action ??= emoji !== undefined ? 'reaction' : 'message';
+  if (!['message', 'reaction', 'remove-reaction', 'edit', 'delete', 'thread'].includes(action))
+    throw new ExpressError('UNSUPPORTED_DRAFT_ACTION');
+  const reaction = ['reaction', 'remove-reaction'].includes(action);
+  const text = ['message', 'edit'].includes(action);
+  if (text && (typeof body !== 'string' || !body.trim())) throw new ExpressError('EMPTY_DRAFT');
+  if (action !== 'message') required(targetId);
+  if (reaction && (typeof emoji !== 'string' || !emoji.trim() || emoji.length > 64))
     throw new ExpressError('REACTION_FIELDS_REQUIRED');
-  if (action === 'reaction' && (body !== undefined || replyId))
+  if (
+    (action === 'message' && targetId) ||
+    (action !== 'message' && replyId) ||
+    (!reaction && emoji !== undefined) ||
+    (!text && body !== undefined) ||
+    (action === 'thread' && thread)
+  )
     throw new ExpressError('AMBIGUOUS_DRAFT');
   return store.tx(() => {
     const old = id ? getDraft(store, id) : null;
@@ -29,7 +41,7 @@ export function saveDraft(store, { id, chatId, body, replyId, targetId, emoji, t
       thread,
       ...(action === 'message'
         ? { body, syncId: randomUUID(), ...(replyId ? { replyId } : {}) }
-        : { emoji, targetId }),
+        : { targetId, ...(text ? { body } : {}), ...(reaction ? { emoji } : {}) }),
     };
     store.db.prepare("DELETE FROM entities WHERE kind='outbox_archive' AND id=?").run(id);
     const digest = hash(data),
@@ -91,7 +103,18 @@ export async function prepareDraft(store, writer, id) {
 }
 export async function sendDraft(store, writer, id) {
   const d = getDraft(store, id);
-  if (d.status === 'sent') return { id, status: 'sent', alreadySent: true, syncId: d.data.syncId };
+  if (d.status === 'sent')
+    return {
+      id,
+      status: 'sent',
+      alreadySent: true,
+      syncId: d.data.syncId,
+      action: d.data.action,
+      ...(d.data.targetId ? { targetId: d.data.targetId } : {}),
+      ...(store.getEntity('outbox_attempt', id)?.data?.threadId
+        ? { threadId: store.getEntity('outbox_attempt', id).data.threadId }
+        : {}),
+    };
   if (d.status !== 'approved' || hash(d.data) !== d.hash)
     throw new ExpressError('DRAFT_NOT_APPROVED');
   if (writer.signal?.aborted) throw new ExpressError('CANCELLED');
@@ -125,10 +148,26 @@ export async function sendDraft(store, writer, id) {
   }
   store.tx(() => {
     store.source('outbox_receipt', id, response, now());
-    store.entity('outbox_attempt', id, { status: 'sent', at: now() }, now());
+    store.entity(
+      'outbox_attempt',
+      id,
+      {
+        status: 'sent',
+        at: now(),
+        ...(response?.thread_new?.thread_id ? { threadId: response.thread_new.thread_id } : {}),
+      },
+      now(),
+    );
     store.db.prepare("UPDATE drafts SET status='sent',updated_at=? WHERE id=?").run(now(), id);
   });
-  return { id, status: 'sent', syncId: d.data.syncId, action: d.data.action };
+  return {
+    id,
+    status: 'sent',
+    syncId: d.data.syncId,
+    action: d.data.action,
+    ...(d.data.targetId ? { targetId: d.data.targetId } : {}),
+    ...(response?.thread_new?.thread_id ? { threadId: response.thread_new.thread_id } : {}),
+  };
 }
 export async function checkDraft(store, writer, id) {
   const d = getDraft(store, id);

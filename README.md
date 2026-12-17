@@ -1,5 +1,7 @@
 # eXpress CLI
 
+Private extension maintained in `winultra/express-cli`, based on [yanwork/express-cli](https://github.com/yanwork/express-cli). The upstream MIT license and attribution are preserved. Version 0.2.0 adds approved edits/deletion, thread creation, reaction removal, a local HTTP API and independent QR onboarding.
+
 Unofficial, local-first command-line client for the **eXpress messenger**. Sync messages to SQLite, search chats and threads, inspect reactions, and return JSON or JSONL for scripts and AI agents.
 
 This is an independent client, not an official eXpress product and not a tool for the Express.js web framework. Protocol compatibility has been investigated against eXpress web 3.70.53 and Electron 3.60.30; other deployments may differ.
@@ -15,10 +17,10 @@ Thread discovery is opt-in. Attachments are metadata until you explicitly downlo
 
 ## Install
 
-Requires Node.js 24 or newer and npm. Linux is the primary tested environment; other platforms are not yet validated.
+Requires Node.js 24 or newer and npm. Synthetic CI runs on Linux; live QR, read and message/thread operations have also been checked on macOS against an authorized deployment.
 
 ```sh
-git clone https://github.com/yanwork/express-cli.git
+git clone https://github.com/winultra/express-cli.git
 cd express-cli
 npm ci --ignore-scripts
 node cli.mjs --help
@@ -43,7 +45,9 @@ Create `~/.config/express-cli/config.json` (or `$XDG_CONFIG_HOME/express-cli/con
 
 These are placeholders. Obtain the actual addresses from your deployment administrator. `EXPRESS_CONFIG` selects a different config file. `EXPRESS_RTS_URL`, `EXPRESS_CTS_URL`, `EXPRESS_WEB_ORIGIN` and `EXPRESS_CA_FILE` override their config fields. Optional `caFile` selects a deployment CA; TLS verification stays enabled.
 
-Optional `platformPackageId` (or `EXPRESS_PLATFORM_PACKAGE_ID`) overrides the registration package identifier. The compatibility default is `ru.perspective.onyx`; it is a protocol parameter, not a claim of affiliation. Changing it may affect device registration. The default advertised client version is 3.70.53; use `auth login --app-version` only with a version appropriate for your deployment.
+Optional `userAgent` (or `EXPRESS_USER_AGENT`) sets the HTTP, WebSocket and attachment request User-Agent. Some deployments reject the default CLI identifier before login; configure an accepted value for your deployment. TLS verification remains enabled.
+
+Optional `platformPackageId` (or `EXPRESS_PLATFORM_PACKAGE_ID`) overrides the registration package identifier. The compatibility default is `ru.perspective.onyx`; it is a protocol parameter, not a claim of affiliation. Changing it may affect device registration. Set `appVersion` (or `EXPRESS_APP_VERSION`) to your deployment client version; `auth login --app-version` overrides it. The legacy fallback is 3.70.53. Optional `authDevice` configures registration labels (`device`, `deviceSoftware`, `manufacturer`, `platform`). Some deployments require an accepted web client profile and User-Agent. QR registration sends browser-compatible Accept/Referer headers when webOrigin is configured.
 
 ```sh
 express-cli auth login --qr-file /tmp/express-login.png
@@ -51,6 +55,25 @@ express-cli auth status
 ```
 
 Confirm the QR in your mobile client. The QR file is removed after the login attempt. Tokens and keys are stored locally, never supplied as CLI arguments. Use `auth resume` if device setup was interrupted after confirmation. Server policies may prohibit independent clients.
+
+## Import an existing ONYX session on macOS
+
+If explicitly desired, import the logged-in ONYX desktop session from macOS Keychain:
+
+```sh
+express-cli auth import-onyx --session /private/path/session.json
+express-cli auth-check --session /private/path/session.json
+```
+
+Configure the expected CTS (and RTS) first. The importer reads only `auth.user` and
+`auth.encryptionKeys` from the `Onyx desktop` Keychain service, verifies both key
+pairs and server binding, and creates a private CLI session. It never overwrites an
+existing session, copies history, refreshes the source token, or registers new keys.
+MacOS may request Keychain access. Token and key values are never printed.
+This shares ONYX's existing device registration: it cannot be revoked independently.
+It is a temporary alternative to independent QR login. After token expiry a fresh
+explicit import into a new session path may be necessary. The HTTP API cannot invoke
+this import.
 
 ## Common tasks
 
@@ -108,7 +131,13 @@ express-cli draft approve --id DRAFT_ID --hash DISPLAYED_HASH
 express-cli draft send --id DRAFT_ID
 ```
 
+For editing, deletion and starting a discussion, use `draft create --action edit|delete|thread --chat CHAT_ID --target MESSAGE_ID` (edit also needs `--body-file`). Use `--action remove-reaction` with target and emoji to remove a reaction. All actions keep the approval workflow; the server decides deletion permissions. Text editing is currently limited to your own text messages. See [extended commands](docs/commands.md#редактирование-удаление-и-создание-обсуждений).
+
 For a reaction, create a draft with `--chat CHAT_ID --target MESSAGE_ID --emoji '👍'`, then use the same review and approval steps. Rewriting invalidates approval. After an uncertain send, use `draft check`; do not create a duplicate or blindly retry.
+
+## HTTP API and Node.js
+
+An optional authenticated loopback HTTP API and a Node.js adapter are available. They retain SQLite and the approved outbox; existing CLI commands remain available. See [API setup and examples](docs/api.md). These are local extensions, not a Telegram Bot API compatibility layer.
 
 ## Local data and security
 
@@ -146,3 +175,5 @@ See [architecture](docs/architecture.md) and [protocol notes](docs/api-map.md). 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+Deployment while preserving existing session/data paths: [deployment notes](docs/deployment.md).
